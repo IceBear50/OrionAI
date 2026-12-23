@@ -35,6 +35,7 @@ except FileNotFoundError:
 if "DATABASE_URL" in os.environ:
     os.environ["DATABASE_URL"] = os.environ["DATABASE_URL"].replace("-pooler.", ".")
 
+import psycopg2  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
@@ -52,11 +53,36 @@ EXAMPLES = {
 }
 
 
+class MissingSecrets(RuntimeError):
+    pass
+
+
+def startup_hint(exc: Exception) -> str:
+    """Name the likely cause without repeating the error, which can contain credentials."""
+    if isinstance(exc, MissingSecrets):
+        return f"Missing secrets: {exc}. Add them in the app settings, then reboot the app."
+    if isinstance(exc, psycopg2.OperationalError):
+        if "password authentication failed" in str(exc):
+            return "The database rejected the password in DATABASE_URL."
+        if "could not translate host name" in str(exc):
+            return "The database address in DATABASE_URL was not found."
+        return "Could not connect to the database in DATABASE_URL."
+    if isinstance(exc, psycopg2.ProgrammingError) and "dsn" in str(exc):
+        return "DATABASE_URL is not a valid connection string (it should start with postgresql://)."
+    return f"Unexpected error: {type(exc).__name__}. Details are in the app logs."
+
+
 @st.cache_resource(show_spinner="Starting up: loading documents and database (about a minute)…")
 def start_up() -> None:
-    missing = [n for n in ("openai_api_key", "database_url") if not getattr(settings, n)]
+    # database_url has a localhost default, so check that it was really provided.
+    needed = {"openai_api_key": "GROQ_API_KEY", "database_url": "DATABASE_URL"}
+    missing = [
+        secret
+        for field, secret in needed.items()
+        if field not in settings.model_fields_set or not getattr(settings, field)
+    ]
     if missing:
-        raise RuntimeError(f"Missing secrets: {', '.join(missing)}")
+        raise MissingSecrets(", ".join(missing))
     prepare_database()
     load_index()
     warm_up()
@@ -143,6 +169,7 @@ try:
 except Exception as exc:  # noqa: BLE001
     print(f"demo startup failed: {type(exc).__name__}: {exc}", file=sys.stderr)
     st.error("The demo could not start. Please check back shortly.")
+    st.caption(startup_hint(exc))
     st.stop()
 
 with st.sidebar:
