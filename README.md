@@ -385,5 +385,3 @@ tests/          offline unit + end-to-end tests
 - **The Ragas eval** (`eval/`) is still wired to OpenAI for its judge and embeddings, so it needs an OpenAI key. It is optional and not part of the test suite.
 - **The "noise corpus"** (distractor documents for stress-testing retrieval) is not included; only the 47 signal docs ship with the repo.
 
----
-Based on an original project by [yashprogrammer](https://github.com/yashprogrammer).
