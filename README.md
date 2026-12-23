@@ -386,7 +386,4 @@ tests/          offline unit + end-to-end tests
 - **The "noise corpus"** (distractor documents for stress-testing retrieval) is not included; only the 47 signal docs ship with the repo.
 
 ---
-
-## Credits
-
 Based on an original project by [yashprogrammer](https://github.com/yashprogrammer).
